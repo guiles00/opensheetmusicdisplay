@@ -11,6 +11,7 @@ import { GraphicalObject } from "../GraphicalObject";
 import { GraphicalLayers } from "../DrawingEnums";
 import { GraphicalStaffEntry } from "../GraphicalStaffEntry";
 import { VexFlowBackend } from "./VexFlowBackend";
+import { SvgVexFlowBackend } from "./SvgVexFlowBackend";
 import { VexFlowOctaveShift } from "./VexFlowOctaveShift";
 import { VexFlowInstantaneousDynamicExpression } from "./VexFlowInstantaneousDynamicExpression";
 import { VexFlowInstrumentBracket } from "./VexFlowInstrumentBracket";
@@ -78,6 +79,12 @@ export class VexFlowMusicSheetDrawer extends MusicSheetDrawer {
             const backend: VexFlowBackend = this.backends[this.pageIdx];
             backend.graphicalMusicPage = graphicalMusicPage;
             backend.scale(this.zoom);
+            if (this.rules.SVGSystemRoots && backend instanceof SvgVexFlowBackend) {
+                backend.prepareSystemSvgs(graphicalMusicPage.MusicSystems.map((system: MusicSystem, systemIndex: number) => {
+                    const bounds: RectangleF2D = this.getSystemPixelBounds(system);
+                    return { key: `${graphicalMusicPage.PageNumber}:${systemIndex}`, top: bounds.y, bottom: bounds.y + bounds.height };
+                }));
+            }
             //backend.resize(graphicalMusicSheet.ParentMusicSheet.pageWidth * unitInPixels * this.zoom,
             //               EngravingRules.Rules.PageHeight * unitInPixels * this.zoom);
             this.pageIdx += 1;
@@ -130,6 +137,9 @@ export class VexFlowMusicSheetDrawer extends MusicSheetDrawer {
             }
         } finally {
             context.closeGroup();
+        }
+        if (group && this.rules.SVGSystemRoots && this.backend instanceof SvgVexFlowBackend) {
+            this.backend.moveToSystemSvg(group, `${page?.PageNumber ?? 0}:${systemIndex}`);
         }
     }
 

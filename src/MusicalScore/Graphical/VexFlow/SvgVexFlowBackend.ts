@@ -11,11 +11,14 @@ import {BackendType} from "../../../OpenSheetMusicDisplay/OSMDOptions";
 import {EngravingRules} from "../EngravingRules";
 import { log } from "../../../Common/Logging";
 import { VexFlowGraphicalNote } from "./VexFlowGraphicalNote";
+import { registerSystemSvg } from "./SystemSvgRoots";
 
 export class SvgVexFlowBackend extends VexFlowBackend {
 
     private ctx: VF.SVGContext;
     public zoom: number; // currently unused
+    private readonly systemSvgs: Map<string, SVGSVGElement> = new Map<string, SVGSVGElement>();
+    private readonly systemBands: Map<string, { start: number, end: number }> = new Map<string, { start: number, end: number }>();
 
     constructor(rules: EngravingRules) {
         super();
@@ -58,10 +61,100 @@ export class SvgVexFlowBackend extends VexFlowBackend {
         return this.ctx.svg;
     }
 
+    /** The `<svg>` that holds the system with this key when EngravingRules.SVGSystemRoots is on, created next to the page's.
+     *  It covers the page's width and the horizontal band of the page given by prepareSystemSvgs(), in the page's coordinates.
+     */
+    public getSystemSvg(key: string): SVGSVGElement {
+        const page: SVGSVGElement = this.ctx?.svg as SVGSVGElement;
+        if (!page?.parentNode) {
+            return undefined;
+        }
+        let svg: SVGSVGElement = this.systemSvgs.get(key);
+        if (svg?.parentNode === page.parentNode) {
+            return svg;
+        }
+        svg = page.cloneNode(false) as SVGSVGElement;
+        svg.removeAttribute("id");
+        svg.setAttribute("data-osmd-system-svg", key);
+        svg.style.position = "absolute";
+        svg.style.left = "0";
+        svg.style.backgroundColor = "";
+        const systemSvgs: SVGSVGElement[] = Array.from(this.systemSvgs.values()).filter((other: SVGSVGElement) => other.parentNode === page.parentNode);
+        (systemSvgs[systemSvgs.length - 1] ?? page).after(svg);
+        registerSystemSvg(svg, page);
+        this.systemSvgs.set(key, svg);
+        this.layoutSystemSvg(svg, this.systemBands.get(key) ?? { start: Number.NEGATIVE_INFINITY, end: Number.POSITIVE_INFINITY });
+        return svg;
+    }
+
+    /** Creates the `<svg>` of each system, splitting the page between them halfway between neighboring systems. */
+    public prepareSystemSvgs(systems: { key: string, top: number, bottom: number }[]): void {
+        const sorted: { key: string, top: number, bottom: number }[] = [...systems].sort((a, b): number => a.top - b.top);
+        sorted.forEach((system, index: number): void => {
+            const previous: { top: number, bottom: number } = sorted[index - 1];
+            const next: { top: number, bottom: number } = sorted[index + 1];
+            this.systemBands.set(system.key, {
+                start: previous ? (previous.bottom + system.top) / 2 : Number.NEGATIVE_INFINITY,
+                end: next ? (system.bottom + next.top) / 2 : Number.POSITIVE_INFINITY,
+            });
+        });
+        for (const system of sorted) {
+            const svg: SVGSVGElement = this.getSystemSvg(system.key);
+            if (svg) {
+                this.layoutSystemSvg(svg, this.systemBands.get(system.key));
+            }
+        }
+    }
+
+    /** Moves a drawn system group into its own `<svg>`, see getSystemSvg(). */
+    public moveToSystemSvg(group: SVGGElement, key: string): void {
+        const svg: SVGSVGElement = this.getSystemSvg(key);
+        if (svg) {
+            svg.appendChild(group);
+        }
+    }
+
+    private layoutSystemSvg(svg: SVGSVGElement, band: { start: number, end: number }): void {
+        const page: SVGElement = this.ctx?.svg;
+        const width: number = Number.parseFloat(page?.getAttribute("width") ?? "");
+        const height: number = Number.parseFloat(page?.getAttribute("height") ?? "");
+        const viewBox: number[] = (page?.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+        const [x, y, viewWidth, viewHeight] = viewBox.length === 4 && viewBox.every(Number.isFinite) ? viewBox : [0, 0, width, height];
+        if (!(width > 0) || !(height > 0) || !(viewWidth > 0) || !(viewHeight > 0)) {
+            return;
+        }
+        const scale: number = height / viewHeight;
+        const snap: (value: number) => number = (value: number): number => y + Math.round((value - y) * scale) / scale;
+        const top: number = Number.isFinite(band.start) ? Math.max(y, snap(band.start)) : y;
+        const bottom: number = Number.isFinite(band.end) ? Math.min(y + viewHeight, snap(band.end)) : y + viewHeight;
+        const bandHeight: number = Math.max(0, bottom - top);
+        svg.setAttribute("viewBox", `${x} ${top} ${viewWidth} ${bandHeight}`);
+        svg.setAttribute("width", width.toString());
+        svg.setAttribute("height", (bandHeight * scale).toString());
+        svg.style.width = `${width}px`;
+        svg.style.height = `${bandHeight * scale}px`;
+        svg.style.top = `${(top - y) * scale}px`;
+    }
+
+    private syncSystemSvgs(): void {
+        for (const [key, svg] of this.systemSvgs) {
+            this.layoutSystemSvg(svg, this.systemBands.get(key) ?? { start: Number.NEGATIVE_INFINITY, end: Number.POSITIVE_INFINITY });
+        }
+    }
+
+    public resize(width: number, height: number): void {
+        super.resize(width, height);
+        this.syncSystemSvgs();
+    }
+
     removeNode(node: Node): boolean {
         const svg: SVGElement = this.ctx?.svg;
         if (!svg) {
             return false;
+        }
+        if (node?.parentNode && node.parentNode !== svg && this.systemSvgs.has((node.parentNode as Element).getAttribute?.("data-osmd-system-svg"))) {
+            node.parentNode.removeChild(node);
+            return true;
         }
         // unfortunately there's no method svg.hasChild(node). traversing all nodes seems inefficient.
         try {
@@ -82,6 +175,11 @@ export class SvgVexFlowBackend extends VexFlowBackend {
         while (svg.lastChild) {
             svg.removeChild(svg.lastChild);
         }
+        for (const systemSvg of this.systemSvgs.values()) {
+            systemSvg.remove();
+        }
+        this.systemSvgs.clear();
+        this.systemBands.clear();
     }
 
     public clear(): void {
@@ -108,6 +206,7 @@ export class SvgVexFlowBackend extends VexFlowBackend {
 
     public scale(k: number): void {
         this.ctx.scale(k, k);
+        this.syncSystemSvgs();
     }
 
     public translate(x: number, y: number): void {
@@ -279,6 +378,11 @@ export class SvgVexFlowBackend extends VexFlowBackend {
 
         // first create a clone of our svg node so we don't mess the original one
         const clone: SVGElement = (this.ctx.svg.cloneNode(true) as SVGElement);
+        for (const systemSvg of this.systemSvgs.values()) {
+            for (const child of Array.from(systemSvg.childNodes)) {
+                clone.appendChild(child.cloneNode(true));
+            }
+        }
 
         // create a doctype that is SVG
         const svgDocType: DocumentType = document.implementation.createDocumentType(

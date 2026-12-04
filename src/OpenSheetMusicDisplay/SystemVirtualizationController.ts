@@ -1,3 +1,5 @@
+import { pageSvgOf } from "../MusicalScore/Graphical/VexFlow/SystemSvgRoots";
+
 export interface ISystemVirtualizationOptions {
     /** The element that clips and scrolls the score. Defaults to window. */
     scrollElement?: HTMLElement | Window;
@@ -239,7 +241,7 @@ export class SystemVirtualizationController {
             if (!key || this.systems.has(key)) {
                 continue;
             }
-            const svg: SVGSVGElement = group.ownerSVGElement;
+            const svg: SVGSVGElement = pageSvgOf(group.ownerSVGElement);
             if (!svg || !group.parentNode) {
                 continue;
             }

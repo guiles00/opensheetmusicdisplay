@@ -764,6 +764,8 @@ export class EngravingRules {
      *  Only for the SVG backend, read in render().
      */
     public SVGMergeSingleChildGroups: boolean;
+    /** Whether each music system is drawn in its own `<svg>` next to the page's, see IOSMDOptions.svgSystemRoots. Default false. */
+    public SVGSystemRoots: boolean;
     /** Whether dark mode is enabled. This is read-only, to set this, please use osmd.setOptions({darkMode: true}). */
     public DarkModeEnabled: boolean;
     /** Whether the box behind each fret number of a TAB staff, which interrupts the string line, gets PageBackgroundColor,
@@ -1309,6 +1311,7 @@ export class EngravingRules {
         this.PageFormat = PageFormat.UndefinedPageFormat; // default: undefined / 'infinite' height page, using the canvas'/container's width and height
         this.PageBackgroundColor = undefined; // default: transparent. half-transparent white: #FFFFFF88"
         this.SVGMergeSingleChildGroups = true;
+        this.SVGSystemRoots = false;
         this.DarkModeEnabled = false;
         this.UsePageBackgroundColorForTabNotes = true;
         this.RenderSingleHorizontalStaffline = false;

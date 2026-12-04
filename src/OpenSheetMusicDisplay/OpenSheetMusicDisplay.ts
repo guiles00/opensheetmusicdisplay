@@ -2586,6 +2586,9 @@ export class OpenSheetMusicDisplay {
         if (options.pageBackgroundColor !== undefined) {
             this.rules.PageBackgroundColor = options.pageBackgroundColor;
         }
+        if (options.svgSystemRoots !== undefined) {
+            this.rules.SVGSystemRoots = options.svgSystemRoots;
+        }
         if (options.renderSingleHorizontalStaffline !== undefined) {
             this.rules.RenderSingleHorizontalStaffline = options.renderSingleHorizontalStaffline;
         }

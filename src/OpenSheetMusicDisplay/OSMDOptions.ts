@@ -263,6 +263,11 @@ export interface IOSMDOptions {
      *  The cursor stays visible: cursor.show() puts it in front of the page instead of behind it.
      */
     pageBackgroundColor?: string;
+    /** Draws each music system in its own `<svg>`, a sibling of the page's `<svg>` with the same size, viewBox and attributes,
+     *  so that the browser repaints only that system when one of its elements changes, e.g. a note's color.
+     *  Elements an app appends to the page's `<svg>` are then behind the systems. Default false. SVG backend only.
+     */
+    svgSystemRoots?: boolean;
     /** This makes OSMD render on one single horizontal (staff-)line.
      * This option should be set before loading a score. It only starts working after load(),
      * calling setOptions() after load and then render() doesn't work in this case.
