@@ -136,7 +136,7 @@ export class NoteHead extends Note {
     });
 
     this.note_name = this.note_type === 'n' && !this.custom_glyph ? head_options.note_name : undefined;
-    this.setWidth(this.note_name ? NoteHead.NOTE_NAME_DIAMETER : this.glyph.getWidth(this.render_options.glyph_font_scale));
+    this.setWidth(this.note_name !== undefined ? NoteHead.NOTE_NAME_DIAMETER : this.glyph.getWidth(this.render_options.glyph_font_scale));
   }
 
   drawNoteName(ctx, x, y) {
@@ -158,6 +158,10 @@ export class NoteHead extends Note {
       inner.setAttribute('r', r - 1.2);
       inner.setAttribute('fill', '#ffffff');
       label.appendChild(inner);
+    }
+    if (!this.note_name) {
+      ctx.add(label);
+      return;
     }
     const text = ctx.create('text');
     text.textContent = this.note_name;
@@ -278,7 +282,7 @@ export class NoteHead extends Note {
       this.applyStyle(ctx);
     }
 
-    if (this.note_name) {
+    if (this.note_name !== undefined) {
       this.drawNoteName(ctx, head_x, y);
     } else if (this.note_type === 's') {
       const staveSpace = this.stave.getSpacingBetweenLines();

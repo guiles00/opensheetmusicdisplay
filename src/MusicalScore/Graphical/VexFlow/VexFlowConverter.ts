@@ -496,6 +496,7 @@ export class VexFlowConverter {
 
         const baseNote: GraphicalNote = notes[0];
         let keys: string[] = [];
+        const tiedOnKeys: boolean[] = [];
         const accidentals: string[] = [];
         const baseNoteLength: Fraction = baseNote.graphicalNoteLength;
         const isTuplet: boolean = baseNote.sourceNote.NoteTuplet !== undefined;
@@ -698,6 +699,7 @@ export class VexFlowConverter {
 
             const pitch: [string, string, ClefInstruction] = (note as VexFlowGraphicalNote).vfpitch;
             keys.push(pitch[0]);
+            tiedOnKeys.push(note.sourceNote.NoteTie !== undefined && note.sourceNote.NoteTie.StartNote !== note.sourceNote);
             accidentals.push(pitch[1]);
             if (!vfClefType) {
                 const vfClef: {type: string, annotation: string} = VexFlowConverter.Clef(pitch[2]);
@@ -738,6 +740,7 @@ export class VexFlowConverter {
             vfnote = new VF.GraceNote(vfnoteStruct);
         } else {
             vfnoteStruct.show_note_names = rules.RenderNoteNamesInNoteheads;
+            vfnoteStruct.tied_on_keys = tiedOnKeys;
             vfnote = new VF.StaveNote(vfnoteStruct);
             (vfnote as any).stagger_same_whole_notes = rules.StaggerSameWholeNotes;
             //   it would be nice to only save this once, not for every note, but has to be accessible in stavenote.js

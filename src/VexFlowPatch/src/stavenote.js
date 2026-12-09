@@ -542,6 +542,7 @@ export class StaveNote extends StemmableNote {
     this.clef = noteStruct.clef;
     this.octave_shift = noteStruct.octave_shift;
     this.showNoteNames = Boolean(noteStruct.show_note_names);
+    this.tiedOnKeys = noteStruct.tied_on_keys ?? [];
     this.beam = null;
 
     // Pull note rendering properties
@@ -690,7 +691,7 @@ export class StaveNote extends StemmableNote {
         stem_up_y_shift: noteProps.stem_up_y_shift,
         stem_down_y_shift: noteProps.stem_down_y_shift,
         line: noteProps.line,
-        note_name: this.showNoteNames ? noteProps.key[0] : undefined,
+        note_name: this.showNoteNames ? (noteProps.tiedOn ? '' : noteProps.key[0]) : undefined,
       });
       if (notehead.isLedgerLinedRest) {
         this.hasLedgerLinedRest = true;
@@ -759,6 +760,7 @@ export class StaveNote extends StemmableNote {
       }
 
       lastLine = line;
+      props.tiedOn = Boolean(this.tiedOnKeys?.[i]);
       this.keyProps.push(props);
     }
 
