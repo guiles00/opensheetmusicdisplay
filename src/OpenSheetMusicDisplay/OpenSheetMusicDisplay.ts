@@ -3599,6 +3599,8 @@ export class OpenSheetMusicDisplay {
             const alignment: TextAlignmentEnum = placement === PlacementEnum.Above ?
                 TextAlignmentEnum.CenterBottom : TextAlignmentEnum.CenterTop;
             const label: Label = new Label(instruction.value, alignment);
+            label.fontFamily = this.rules.FingeringFontFamily;
+            label.fontStyle = this.rules.FingeringFontStyle;
             if (instruction.fontFamily) {
                 label.fontFamily = instruction.fontFamily;
             }

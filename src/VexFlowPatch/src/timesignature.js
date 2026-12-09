@@ -7,6 +7,7 @@
 
 import { Vex } from './vex';
 import { Glyph } from './glyph';
+import { Flow } from './tables';
 import { StaveModifier } from './stavemodifier';
 
 const assertIsValidFraction = (timeSpec) => {
@@ -61,7 +62,7 @@ export class TimeSignature extends StaveModifier {
 
     const padding = customPadding;
 
-    this.point = 40;
+    this.point = 40 * Flow.DEFAULT_NOTATION_FONT_SCALE / 39;
     this.topLine = 2;
     this.bottomLine = 4;
     this.setPosition(StaveModifier.Position.BEGIN);

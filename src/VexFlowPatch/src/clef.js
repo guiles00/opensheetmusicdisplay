@@ -10,6 +10,7 @@
 import { Vex } from './vex';
 import { StaveModifier } from './stavemodifier';
 import { Glyph } from './glyph';
+import { Flow } from './tables';
 
 // To enable logging for this class, set `Vex.Flow.Clef.DEBUG` to `true`.
 function L(...args) { if (Clef.DEBUG) Vex.L('Vex.Flow.Clef', args); }
@@ -153,7 +154,7 @@ export class Clef extends StaveModifier {
 
     this.setPosition(StaveModifier.Position.BEGIN);
     this.setType(type, size, annotation);
-    this.setWidth(Clef.sizes[this.size].width);
+    this.setWidth(Clef.sizes[this.size].width * Flow.DEFAULT_NOTATION_FONT_SCALE / 39);
     L('Creating clef:', type);
   }
 
@@ -167,7 +168,7 @@ export class Clef extends StaveModifier {
     } else {
       this.size = size;
     }
-    this.clef.point = Clef.sizes[this.size].point;
+    this.clef.point = Clef.sizes[this.size].point * Flow.DEFAULT_NOTATION_FONT_SCALE / 39;
     this.glyph = new Glyph(this.clef.code, this.clef.point);
 
     // If an annotation, such as 8va, is specified, add it to the Clef object.

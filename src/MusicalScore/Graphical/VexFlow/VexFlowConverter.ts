@@ -737,6 +737,7 @@ export class VexFlowConverter {
         if (gve.parentVoiceEntry.IsGrace || gve.notes[0].sourceNote.IsCueNote) {
             vfnote = new VF.GraceNote(vfnoteStruct);
         } else {
+            vfnoteStruct.show_note_names = rules.RenderNoteNamesInNoteheads;
             vfnote = new VF.StaveNote(vfnoteStruct);
             (vfnote as any).stagger_same_whole_notes = rules.StaggerSameWholeNotes;
             //   it would be nice to only save this once, not for every note, but has to be accessible in stavenote.js

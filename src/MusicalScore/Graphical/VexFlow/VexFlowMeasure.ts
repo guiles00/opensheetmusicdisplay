@@ -138,6 +138,7 @@ export class VexFlowMeasure extends GraphicalMeasure {
 
         this.stave = new VF.Stave(0, 0, 0, {
             fill_style: this.rules.StaffLineColor,
+            spacing_between_lines_px: this.rules.BetweenStaffLinesDistance * 10,
             space_above_staff_ln: 0,
             space_below_staff_ln: 0
         });

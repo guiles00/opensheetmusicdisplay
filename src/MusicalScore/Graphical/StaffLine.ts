@@ -91,6 +91,8 @@ export abstract class StaffLine extends GraphicalObject {
                 default:
                     break;
             }
+            this.topLineOffset *= this.parentMusicSystem.rules.BetweenStaffLinesDistance;
+            this.bottomLineOffset *= this.parentMusicSystem.rules.BetweenStaffLinesDistance;
         }
     }
 

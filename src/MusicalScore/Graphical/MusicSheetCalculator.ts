@@ -4578,6 +4578,8 @@ export abstract class MusicSheetCalculator {
             const alignment: TextAlignmentEnum =
                 placement === PlacementEnum.Above ? TextAlignmentEnum.CenterBottom : TextAlignmentEnum.CenterTop;
             const label: Label = new Label(fingering.value, alignment);
+            label.fontFamily = this.rules.FingeringFontFamily;
+            label.fontStyle = this.rules.FingeringFontStyle;
             const gLabel: GraphicalLabel = new GraphicalLabel(
                 label, this.rules.FingeringTextSize, label.textAlignment, this.rules, line.PositionAndShape);
             gLabel.SVGClass = "osmd-fingering";

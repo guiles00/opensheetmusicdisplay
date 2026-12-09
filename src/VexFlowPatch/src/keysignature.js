@@ -84,7 +84,7 @@ export class KeySignature extends StaveModifier {
 
     this.setKeySig(keySpec, cancelKeySpec, alterKeySpec);
     this.setPosition(StaveModifier.Position.BEGIN);
-    this.glyphFontScale = 38; // TODO(0xFE): Should this match StaveNote?
+    this.glyphFontScale = 38 * Flow.DEFAULT_NOTATION_FONT_SCALE / 39; // TODO(0xFE): Should this match StaveNote?
     this.glyphs = [];
     this.xPositions = []; // relative to this.x
     this.paddingForced = false;

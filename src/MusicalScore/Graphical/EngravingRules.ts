@@ -737,6 +737,8 @@ export class EngravingRules {
     public FingeringOffsetY: number;
     public FingeringPaddingY: number;
     public FingeringTextSize: number;
+    public FingeringFontFamily: string;
+    public FingeringFontStyle: FontStyles;
     /** Whether to render string numbers in classical scores, i.e. not the string numbers in tabs, but e.g. for violin. */
     public RenderStringNumbersClassical: boolean;
     /** This is not for tabs, but for classical scores, especially violin. */
@@ -778,6 +780,7 @@ export class EngravingRules {
      *  NewPartAndSystemAfterFinalBarline. A staffline wider than SheetMaximumWidth is broken too.
      */
     public RenderSingleHorizontalStaffline: boolean;
+    public RenderNoteNamesInNoteheads: boolean;
     public RestoreCursorAfterRerender: boolean;
     public StretchLastSystemLine: boolean;
     /** Ignore brackets - e.g. `( )` - that were supposed to be around a note,
@@ -1293,6 +1296,8 @@ export class EngravingRules {
         this.FingeringOffsetY = 0.0;
         this.FingeringPaddingY = -0.2;
         this.FingeringTextSize = 1.5;
+        this.FingeringFontFamily = undefined;
+        this.FingeringFontStyle = undefined;
         this.RenderStringNumbersClassical = true;
         this.StringNumberOffsetY = 0.0;
         this.NewSystemAtXMLNewSystemAttribute = false;
@@ -1315,6 +1320,7 @@ export class EngravingRules {
         this.DarkModeEnabled = false;
         this.UsePageBackgroundColorForTabNotes = true;
         this.RenderSingleHorizontalStaffline = false;
+        this.RenderNoteNamesInNoteheads = false;
         this.SpacingBetweenTextLines = 0;
 
         this.NoteToGraphicalNoteMap = new Dictionary<number, GraphicalNote>();

@@ -27,7 +27,7 @@ export class Stem extends Element {
     return Flow.STEM_WIDTH;
   }
   static get HEIGHT() {
-    return Flow.STEM_HEIGHT;
+    return Flow.STEM_HEIGHT * Flow.DEFAULT_NOTATION_FONT_SCALE / 39;
   }
 
   constructor(options = {}) {

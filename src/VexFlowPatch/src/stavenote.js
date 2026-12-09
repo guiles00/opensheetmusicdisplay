@@ -541,6 +541,7 @@ export class StaveNote extends StemmableNote {
     this.keys = noteStruct.keys;
     this.clef = noteStruct.clef;
     this.octave_shift = noteStruct.octave_shift;
+    this.showNoteNames = Boolean(noteStruct.show_note_names);
     this.beam = null;
 
     // Pull note rendering properties
@@ -620,6 +621,10 @@ export class StaveNote extends StemmableNote {
 
   getCategory() { return StaveNote.CATEGORY; }
 
+  getGlyphWidth() {
+    return this.showNoteNames && this.noteType === 'n' ? NoteHead.NOTE_NAME_DIAMETER : super.getGlyphWidth();
+  }
+
   // Builds a `Stem` for the note
   buildStem() {
     this.setStem(new Stem({ hide: !!this.isRest(), }));
@@ -685,6 +690,7 @@ export class StaveNote extends StemmableNote {
         stem_up_y_shift: noteProps.stem_up_y_shift,
         stem_down_y_shift: noteProps.stem_down_y_shift,
         line: noteProps.line,
+        note_name: this.showNoteNames ? noteProps.key[0] : undefined,
       });
       if (notehead.isLedgerLinedRest) {
         this.hasLedgerLinedRest = true;
@@ -1244,8 +1250,9 @@ export class StaveNote extends StemmableNote {
       context: ctx,
     } = this;
 
-    const width = glyph.getWidth() + (stroke_px * 2);
-    const doubleWidth = 2 * (glyph.getWidth() + stroke_px) - (Stem.WIDTH / 2);
+    const headWidth = this.showNoteNames && this.noteType === 'n' ? NoteHead.NOTE_NAME_DIAMETER : glyph.getWidth();
+    const width = headWidth + (stroke_px * 2);
+    const doubleWidth = 2 * (headWidth + stroke_px) - (Stem.WIDTH / 2);
 
     if (this.isRest()) return;
     if (!ctx) {

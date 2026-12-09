@@ -787,7 +787,7 @@ export class MusicPartManagerIterator {
         return false;
     }
     private getVisibleEntries(entry: VoiceEntry, visibleEntries: VoiceEntry[]): void {
-        if (entry.ParentVoice.Visible) {
+        if (entry.ParentVoice.Visible && entry.ParentSourceStaffEntry?.ParentStaff?.Visible !== false) {
             let anyNoteVisible: boolean = false;
             for (const note of entry.Notes) {
                 if (note.isVisible() && note.Notehead?.Shape !== NoteHeadShape.NONE) {

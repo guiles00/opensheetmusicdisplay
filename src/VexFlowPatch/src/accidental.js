@@ -423,7 +423,7 @@ export class Accidental extends Modifier {
 
     this.render_options = {
       // Font size for glyphs
-      font_scale: 38,
+      font_scale: 38 * Flow.DEFAULT_NOTATION_FONT_SCALE / 39,
 
       // Length of stroke across heads above or below the stave.
       stroke_px: 3,

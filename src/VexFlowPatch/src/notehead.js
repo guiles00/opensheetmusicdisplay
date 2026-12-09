@@ -67,6 +67,7 @@ function drawSlashNoteHead(ctx, duration, x, y, stem_direction, staveSpace) {
 
 export class NoteHead extends Note {
   static get CATEGORY() { return 'notehead'; }
+  static get NOTE_NAME_DIAMETER() { return 12.5 * Flow.DEFAULT_NOTATION_FONT_SCALE / 39; }
 
   constructor(head_options) {
     super(head_options);
@@ -134,7 +135,41 @@ export class NoteHead extends Note {
       stroke_px: 3,
     });
 
-    this.setWidth(this.glyph.getWidth(this.render_options.glyph_font_scale));
+    this.note_name = this.note_type === 'n' && !this.custom_glyph ? head_options.note_name : undefined;
+    this.setWidth(this.note_name ? NoteHead.NOTE_NAME_DIAMETER : this.glyph.getWidth(this.render_options.glyph_font_scale));
+  }
+
+  drawNoteName(ctx, x, y) {
+    const r = this.width / 2;
+    const cx = x + r;
+    const filled = !['1/2', '1', '2', 'b', 'w', 'h'].includes(this.duration);
+    ctx.beginPath();
+    ctx.arc(cx, y, r, 0, Math.PI * 2, false);
+    ctx.closePath();
+    ctx.fill();
+    const label = ctx.create('g');
+    label.setAttribute('class', 'vf-notename');
+    label.setAttribute('pointer-events', 'none');
+    if (!filled) {
+      const inner = ctx.create('circle');
+      inner.setAttribute('cx', cx);
+      inner.setAttribute('cy', y);
+      inner.setAttribute('r', r - 1.2);
+      inner.setAttribute('fill', '#ffffff');
+      label.appendChild(inner);
+    }
+    const text = ctx.create('text');
+    text.textContent = this.note_name;
+    text.setAttribute('x', cx);
+    text.setAttribute('y', y);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'central');
+    text.setAttribute('font-family', 'Arial, Helvetica, sans-serif');
+    text.setAttribute('font-weight', '900');
+    text.setAttribute('font-size', r * 1.4);
+    text.setAttribute('fill', filled ? '#ffffff' : '#000000');
+    label.appendChild(text);
+    ctx.add(label);
   }
 
   getCategory() { return NoteHead.CATEGORY; }
@@ -242,7 +277,9 @@ export class NoteHead extends Note {
       this.applyStyle(ctx);
     }
 
-    if (this.note_type === 's') {
+    if (this.note_name && ctx.create) {
+      this.drawNoteName(ctx, head_x, y);
+    } else if (this.note_type === 's') {
       const staveSpace = this.stave.getSpacingBetweenLines();
       drawSlashNoteHead(ctx, this.duration, head_x, y, stem_direction, staveSpace);
     } else {
