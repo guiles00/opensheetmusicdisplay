@@ -147,6 +147,7 @@ export class NoteHead extends Note {
     ctx.arc(cx, y, r, 0, Math.PI * 2, false);
     ctx.closePath();
     ctx.fill();
+    if (!ctx.create) return;
     const label = ctx.create('g');
     label.setAttribute('class', 'vf-notename');
     label.setAttribute('pointer-events', 'none');
@@ -277,7 +278,7 @@ export class NoteHead extends Note {
       this.applyStyle(ctx);
     }
 
-    if (this.note_name && ctx.create) {
+    if (this.note_name) {
       this.drawNoteName(ctx, head_x, y);
     } else if (this.note_type === 's') {
       const staveSpace = this.stave.getSpacingBetweenLines();
