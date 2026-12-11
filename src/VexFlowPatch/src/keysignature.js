@@ -275,6 +275,7 @@ export class KeySignature extends StaveModifier {
 
     this.width = 0;
     this.glyphs = [];
+    this.glyphFontScale = 38 * this.stave.getSpacingBetweenLines() / 10;
     this.xPositions = [0]; // initialize with initial x position
     this.accList = Flow.keySignature(this.keySpec);
     const accList = this.accList;
