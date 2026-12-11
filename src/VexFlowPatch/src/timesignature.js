@@ -171,7 +171,19 @@ export class TimeSignature extends StaveModifier {
   }
 
   setTimeSig(timeSpec) {
+    this.timeSpec = timeSpec;
     this.timeSig = this.parseTimeSpec(timeSpec);
+    return this;
+  }
+
+  setStave(stave) {
+    this.stave = stave;
+    const point = 40 * stave.getSpacingBetweenLines() / 10;
+    if (this.timeSpec && point !== this.point) {
+      this.point = point;
+      this.setTimeSig(this.timeSpec);
+      this.setWidth(this.timeSig.glyph.getMetrics().width);
+    }
     return this;
   }
 
