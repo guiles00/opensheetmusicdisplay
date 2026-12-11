@@ -283,7 +283,7 @@ export class NoteHead extends Note {
     }
 
     if (this.note_name !== undefined) {
-      this.drawNoteName(ctx, head_x, y);
+      if (!(this.style && this.style.fillStyle === '#00000000')) this.drawNoteName(ctx, head_x, y);
     } else if (this.note_type === 's') {
       const staveSpace = this.stave.getSpacingBetweenLines();
       drawSlashNoteHead(ctx, this.duration, head_x, y, stem_direction, staveSpace);
