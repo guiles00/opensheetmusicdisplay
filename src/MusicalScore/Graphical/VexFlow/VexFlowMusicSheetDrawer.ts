@@ -151,6 +151,7 @@ export class VexFlowMusicSheetDrawer extends MusicSheetDrawer {
         }
         this.graphicalMusicSheet = graphicalMusicSheet;
         this.rules = graphicalMusicSheet.ParentMusicSheet.Rules;
+        VexFlowConverter.applyRulesToVexFlow(this.rules);
         this.backend = this.backends[pageIndex];
         for (const systemIndex of systemIndexes) {
             const system: MusicSystem = page.MusicSystems[systemIndex];
