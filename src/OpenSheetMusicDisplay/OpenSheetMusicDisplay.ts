@@ -277,6 +277,13 @@ export class OpenSheetMusicDisplay {
     private touchDragScrollLockEnabled: boolean = false;
     private touchDragNativeScrollSuppressed: boolean = false;
     private isRangeHandleDragging: boolean = false;
+    private pendingHandleDrag: {
+        selection: RangeSelectionPayload;
+        bound: "start" | "end";
+        startClientX: number;
+        startClientY: number;
+        clearsOnTap: boolean;
+    };
     private touchPendingAction: "none" | "setOrCommit" | "clearSelection" = "none";
     private readonly rangePointerMoveListener: (event: PointerEvent) => void = (event: PointerEvent): void => this.onRangePointerMove(event);
     private readonly rangePointerDownListener: (event: PointerEvent) => void = (event: PointerEvent): void => this.onRangePointerDown(event);
@@ -2264,6 +2271,7 @@ export class OpenSheetMusicDisplay {
         this.dragCurrentAnchor = undefined;
         this.pendingTouchRangeStartAnchor = undefined;
         this.activeDragBound = "both";
+        this.pendingHandleDrag = undefined;
         this.isRangeDragging = false;
         this.maskDragChromePrepared = false;
         this.emitRangeHandleDragging(false);
@@ -4291,6 +4299,13 @@ export class OpenSheetMusicDisplay {
             if (event.pointerId !== this.activeTouchPointerId) {
                 return;
             }
+            if (this.pendingHandleDrag) {
+                event.preventDefault();
+                if (this.activeTouchMoved) {
+                    this.startPendingHandleDrag(event);
+                    this.startTouchDragAutoScroll();
+                }
+            }
             if (this.isRangeDragging) {
                 this.activeTouchDragClientX = event.clientX;
                 this.activeTouchDragClientY = event.clientY;
@@ -4298,6 +4313,19 @@ export class OpenSheetMusicDisplay {
             }
             // Let touch gestures default to native page/score scrolling unless we are actively dragging a handle.
             if (!this.isRangeDragging) {
+                return;
+            }
+        } else if (this.pendingHandleDrag) {
+            if (event.buttons === 0) {
+                this.pendingHandleDrag = undefined;
+                this.emitRangeHandleDragging(false);
+                this.releaseRangeDragPointerCapture();
+            } else if (Math.hypot(
+                event.clientX - this.pendingHandleDrag.startClientX,
+                event.clientY - this.pendingHandleDrag.startClientY
+            ) >= 3) {
+                this.startPendingHandleDrag(event);
+            } else {
                 return;
             }
         }
@@ -4352,61 +4380,20 @@ export class OpenSheetMusicDisplay {
             return;
         }
         const existingSelection: RangeSelectionPayload = this.getRangeSelection();
-        const draggedBound: "start" | "end" | undefined = this.getDraggedBoundFromAnchor(anchor, existingSelection);
-        if (existingSelection && !this.isAnchorInsideSelection(anchor, existingSelection)) {
+        if (existingSelection) {
+            const draggedBound: "start" | "end" | undefined = this.getDraggedBoundFromAnchor(anchor, existingSelection);
             if (draggedBound) {
-                this.isRangeDragging = true;
-                if (draggedBound === "start") {
-                    // Resize start bound (keep end fixed).
-                    this.activeDragBound = "start";
-                    this.dragStartAnchor = existingSelection.normalizedEnd;
-                } else {
-                    // Resize end bound (keep start fixed).
-                    this.activeDragBound = "end";
-                    this.dragStartAnchor = existingSelection.normalizedStart;
-                }
-                this.dragCurrentAnchor = anchor;
-                this.emitRangeHandleDragging(true);
-                this.renderRangeSelection();
-                this.emitRangeSelection("dragging", this.dragStartAnchor, this.dragCurrentAnchor, true);
-                event.preventDefault();
-                return;
+                this.prepareHandleDrag(event, existingSelection, draggedBound, anchor);
+            } else if (!this.isAnchorInsideSelection(anchor, existingSelection)) {
+                this.clearRangeSelection(true);
             }
-            this.clearRangeSelection(true);
             event.preventDefault();
             return;
         }
         this.isRangeDragging = true;
-        if (existingSelection) {
-            if (draggedBound === "start") {
-                // Resize start bound (keep end fixed).
-                this.activeDragBound = "start";
-                this.dragStartAnchor = existingSelection.normalizedEnd;
-                this.dragCurrentAnchor = anchor;
-            } else if (draggedBound === "end") {
-                // Resize end bound (keep start fixed).
-                this.activeDragBound = "end";
-                this.dragStartAnchor = existingSelection.normalizedStart;
-                this.dragCurrentAnchor = anchor;
-            } else {
-            this.activeDragBound = "both";
-            const startDistance: number = Math.abs(anchor.timestampReal - existingSelection.normalizedStart.timestampReal);
-            const endDistance: number = Math.abs(anchor.timestampReal - existingSelection.normalizedEnd.timestampReal);
-            if (startDistance <= endDistance) {
-                // Resize start bound (keep end fixed).
-                this.dragStartAnchor = existingSelection.normalizedEnd;
-            } else {
-                // Resize end bound (keep start fixed).
-                this.dragStartAnchor = existingSelection.normalizedStart;
-            }
-            this.dragCurrentAnchor = anchor;
-            }
-        } else {
-            this.activeDragBound = "both";
-            this.dragStartAnchor = anchor;
-            this.dragCurrentAnchor = anchor;
-        }
-        this.emitRangeHandleDragging(this.activeDragBound !== "both");
+        this.activeDragBound = "both";
+        this.dragStartAnchor = anchor;
+        this.dragCurrentAnchor = anchor;
         this.renderRangeSelection();
         this.emitRangeSelection("dragging", this.dragStartAnchor, this.dragCurrentAnchor, true);
         event.preventDefault();
@@ -4418,6 +4405,15 @@ export class OpenSheetMusicDisplay {
             return;
         }
         this.releaseRangeDragPointerCapture();
+        if (this.pendingHandleDrag) {
+            const clearsOnTap: boolean = this.pendingHandleDrag.clearsOnTap;
+            this.pendingHandleDrag = undefined;
+            this.emitRangeHandleDragging(false);
+            if (clearsOnTap) {
+                this.clearRangeSelection(true);
+            }
+            return;
+        }
         this.commitRangeDrag(event);
     }
 
@@ -4484,7 +4480,10 @@ export class OpenSheetMusicDisplay {
             if (draggedBound) {
                 this.pendingTouchRangeStartAnchor = undefined;
                 this.captureRangePointer(event);
-                this.startRangeHandleDrag(existingSelection, draggedBound, anchor);
+                this.prepareHandleDrag(event, existingSelection, draggedBound, anchor);
+                this.touchPendingAction = this.pendingHandleDrag.clearsOnTap ? "clearSelection" : "none";
+                this.setTouchDragScrollLockEnabled(true);
+                this.setTouchDragNativeScrollSuppressed(true);
                 event.preventDefault();
                 return;
             }
@@ -4507,6 +4506,7 @@ export class OpenSheetMusicDisplay {
             this.resetTouchGestureState();
             return;
         }
+        this.releaseRangeDragPointerCapture();
         const isTap: boolean = !this.activeTouchMoved;
         const anchor: RangeSelectionAnchor = this.getAnchorFromPointerEvent(event) ?? this.activeTouchDownAnchor;
         if (isTap) {
@@ -4559,6 +4559,32 @@ export class OpenSheetMusicDisplay {
         this.emitRangeSelection("committed", this.dragStartAnchor, this.dragCurrentAnchor, false);
     }
 
+    private prepareHandleDrag(
+        event: PointerEvent,
+        selection: RangeSelectionPayload,
+        bound: "start" | "end",
+        anchor: RangeSelectionAnchor
+    ): void {
+        const barAnchor: RangeSelectionAnchor = bound === "start" ? selection.normalizedStart : selection.normalizedEnd;
+        this.pendingHandleDrag = {
+            selection,
+            bound,
+            startClientX: event.clientX,
+            startClientY: event.clientY,
+            clearsOnTap: !this.isAnchorInsideSelection(anchor, selection)
+                && Math.abs(anchor.xPx - barAnchor.xPx) > this.getSelectionLineWidthPx() / 2
+        };
+        this.emitRangeHandleDragging(true);
+    }
+
+    private startPendingHandleDrag(event: PointerEvent): void {
+        const { selection, bound } = this.pendingHandleDrag;
+        const anchor: RangeSelectionAnchor = this.getAnchorFromPointerEvent(event)
+            ?? (bound === "start" ? selection.normalizedStart : selection.normalizedEnd);
+        this.pendingHandleDrag = undefined;
+        this.startRangeHandleDrag(selection, bound, anchor);
+    }
+
     private startRangeHandleDrag(
         existingSelection: RangeSelectionPayload,
         draggedBound: "start" | "end",
@@ -4566,9 +4592,6 @@ export class OpenSheetMusicDisplay {
     ): void {
         this.isRangeDragging = true;
         this.emitRangeHandleDragging(true);
-        this.setTouchDragScrollLockEnabled(true);
-        this.setTouchDragNativeScrollSuppressed(true);
-        this.startTouchDragAutoScroll();
         if (draggedBound === "start") {
             // Resize start bound (keep end fixed).
             this.activeDragBound = "start";
@@ -4634,6 +4657,8 @@ export class OpenSheetMusicDisplay {
         this.activeTouchDragClientX = 0;
         this.activeTouchDragClientY = 0;
         this.touchPendingAction = "none";
+        this.pendingHandleDrag = undefined;
+        this.emitRangeHandleDragging(false);
     }
 
     private isTouchPointerEvent(event: PointerEvent): boolean {
@@ -4676,7 +4701,7 @@ export class OpenSheetMusicDisplay {
     }
 
     private onTouchMoveDuringRangeDrag(event: TouchEvent): void {
-        if (!this.isRangeDragging || this.activeTouchPointerId < 0) {
+        if ((!this.isRangeDragging && !this.pendingHandleDrag) || this.activeTouchPointerId < 0) {
             return;
         }
         event.preventDefault();
@@ -4993,8 +5018,12 @@ export class OpenSheetMusicDisplay {
         if (!anchor || !selection) {
             return false;
         }
-        return anchor.timestampReal >= selection.normalizedStart.timestampReal
-            && anchor.timestampReal <= selection.normalizedEnd.timestampReal;
+        const { normalizedStart: start, normalizedEnd: end } = selection;
+        const afterStart: boolean = anchor.systemIndex > start.systemIndex
+            || anchor.systemIndex === start.systemIndex && anchor.xPx >= start.xPx;
+        const beforeEnd: boolean = anchor.systemIndex < end.systemIndex
+            || anchor.systemIndex === end.systemIndex && anchor.xPx <= end.xPx;
+        return afterStart && beforeEnd;
     }
 
     private getDraggedBoundFromAnchor(
@@ -5010,7 +5039,7 @@ export class OpenSheetMusicDisplay {
         // Desktop precision should improve as zoom increases (smaller hit target),
         // while touch remains forgiving regardless of zoom.
         const lineHitTolerancePx: number = isTouchInteraction
-            ? Math.max(24, Math.min(38, configuredLineWidthPx * 2.2))
+            ? 22
             : Math.max(4, Math.min(10, configuredLineWidthPx / Math.sqrt(zoomValue)));
         const matchesStartSystem: boolean = anchor.systemIndex === selection.normalizedStart.systemIndex;
         const matchesEndSystem: boolean = anchor.systemIndex === selection.normalizedEnd.systemIndex;
