@@ -6051,6 +6051,30 @@ export class OpenSheetMusicDisplay {
         return handleOuterPx - clearancePx + 16 + 4;
     }
 
+    /** Mask edge while the handles are hidden: excluded notes are covered whole, accidentals included. */
+    private getMaskNoteEdgePx(system: MusicSystem, anchor: RangeSelectionAnchor, edge: "start" | "end"): number {
+        const scale: number = this.zoom * 10.0;
+        const gapPx: number = 0.3 * scale;
+        let edgePx: number = anchor.xPx;
+        for (const staffLine of system.StaffLines) {
+            for (const measure of staffLine.Measures) {
+                for (const entry of measure.staffEntries) {
+                    if (!this.entryHasPlayableNotes(entry) || !this.isStaffEntryVisibleForRangeSnap(entry)) {
+                        continue;
+                    }
+                    const box: BoundingBox = entry.PositionAndShape;
+                    const xPx: number = box.AbsolutePosition.x * scale;
+                    if (edge === "end" && xPx > anchor.xPx) {
+                        edgePx = Math.min(edgePx, xPx + box.BorderLeft * scale - gapPx);
+                    } else if (edge === "start" && xPx < anchor.xPx) {
+                        edgePx = Math.max(edgePx, xPx + box.BorderRight * scale + gapPx);
+                    }
+                }
+            }
+        }
+        return edgePx;
+    }
+
     private buildOutsideMaskSegments(selection: RangeSelectionPayload): OutsideMaskSegment[] {
         if (!this.graphic || !selection) {
             return [];
@@ -6078,10 +6102,14 @@ export class OpenSheetMusicDisplay {
                 let clearLeftPx: number = horizontal.leftPx;
                 let clearRightPx: number = horizontal.rightPx;
                 if (systemIndex === firstSystemIndex) {
-                    clearLeftPx = this.getMaskClearBoundaryPx(selection.normalizedStart, "start");
+                    clearLeftPx = this.shouldHideSelectionRangeVisuals()
+                        ? this.getMaskNoteEdgePx(system, selection.normalizedStart, "start")
+                        : this.getMaskClearBoundaryPx(selection.normalizedStart, "start");
                 }
                 if (systemIndex === lastSystemIndex) {
-                    clearRightPx = this.getMaskClearBoundaryPx(selection.normalizedEnd, "end");
+                    clearRightPx = this.shouldHideSelectionRangeVisuals()
+                        ? this.getMaskNoteEdgePx(system, selection.normalizedEnd, "end")
+                        : this.getMaskClearBoundaryPx(selection.normalizedEnd, "end");
                 }
                 if (clearRightPx < clearLeftPx) {
                     const temp: number = clearLeftPx;
