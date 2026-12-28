@@ -804,6 +804,63 @@ export class VexFlowMeasure extends GraphicalMeasure {
                 note.setStave(this.stave);
             }
             beam.postFormat();
+            this.moveBeamOffNoteHeads(beam);
+        }
+    }
+
+    private moveBeamOffNoteHeads(vfBeam: VF.Beam): void {
+        const beam: any = vfBeam;
+        const firstNote: any = beam.notes[0];
+        if (beam.render_options.flat_beams || firstNote.getCategory() !== "stavenotes") {
+            return;
+        }
+        const direction: number = beam.stem_direction;
+        const thickness: number = beam.render_options.beam_width;
+        const lineSpacing: number = this.stave.getSpacingBetweenLines();
+        const halfHead: number = lineSpacing / 2;
+        const gap: number = lineSpacing / 4;
+        const maxShift: number = 3 * lineSpacing;
+        const beamY: number = beam.getBeamYToDraw();
+        const beamLines: any[][] = ["4", "8", "16", "32", "64"].map(duration => beam.getBeamLines(duration));
+        const oppositeStemHeads: [number, number][] = [];
+        const sameStemHeads: [number, number][] = [];
+        for (const voice of Object.values(this.vfVoices)) {
+            for (const note of voice.getTickables() as any[]) {
+                if (note.getCategory() !== "stavenotes" || note.isRest() || beam.notes.includes(note)) {
+                    continue;
+                }
+                note.setStave(this.stave);
+                const touchingShifts: [number, number][] = note.getStemDirection() === direction ? sameStemHeads : oppositeStemHeads;
+                beamLines.forEach((lines, level) => {
+                    for (const line of lines) {
+                        const left: number = Math.max(note.getNoteHeadBeginX(), Math.min(line.start, line.end));
+                        const right: number = Math.min(note.getNoteHeadEndX(), Math.max(line.start, line.end));
+                        if (right - left <= (VF as any).STEM_WIDTH) {
+                            continue;
+                        }
+                        const edges: number[] = [left, right].map(x =>
+                            direction * beam.getSlopeY(x, firstNote.getStemX(), beamY, beam.slope) + level * 1.5 * thickness);
+                        for (const headY of note.getYs()) {
+                            touchingShifts.push([
+                                Math.min(...edges) - direction * headY - halfHead,
+                                Math.max(...edges) - direction * headY + thickness + halfHead + gap
+                            ]);
+                        }
+                    }
+                });
+            }
+        }
+        let shift: number = 0;
+        for (const [from, to] of oppositeStemHeads.sort((a, b) => a[1] - b[1])) {
+            if (from < shift && shift < to) {
+                shift = to;
+            }
+        }
+        if (shift === 0 || shift > maxShift || sameStemHeads.some(([from, to]) => from < shift && shift < to)) {
+            return;
+        }
+        for (const note of beam.notes) {
+            note.stem.setExtension(note.stem.getExtension() + shift);
         }
     }
 
