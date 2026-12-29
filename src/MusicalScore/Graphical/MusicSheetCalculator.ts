@@ -4440,7 +4440,7 @@ export abstract class MusicSheetCalculator {
      * else as FingeringPosition says, which for AboveOrBelow is above in the upper staff of an instrument, below in the others.
      * So e.g. in a piano's lower staff, the right hand's fingerings can go above, the left hand's below.
      */
-    private getFingeringPlacement(measure: GraphicalMeasure, fingering: TechnicalInstruction): PlacementEnum {
+    public getFingeringPlacement(measure: GraphicalMeasure, fingering: TechnicalInstruction): PlacementEnum {
         if (fingering.placement === PlacementEnum.Above || fingering.placement === PlacementEnum.Below) {
             return fingering.placement; // (only set if FingeringPositionFromXML, see ArticulationReader.createTechnicalInstruction())
         }

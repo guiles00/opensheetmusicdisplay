@@ -304,6 +304,54 @@ describe("OpenSheetMusicDisplay Main Export", () => {
         expect(startBox.RelativePosition.y + startBox.BorderBottom).to.be.lessThan(slurYAt(startBox.RelativePosition.x) - 0.3);
     });
 
+    it("moves a fingering to the side a new render puts it on, without covering the note", async () => {
+        const note: (step: string, octave: number, staff: number, placement: string) => string =
+            (step: string, octave: number, staff: number, placement: string): string =>
+                `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>4</duration><voice>${staff}</voice>` +
+                `<type>whole</type><staff>${staff}</staff><notations><technical><fingering placement="${placement}">1</fingering>` +
+                "</technical></notations></note>";
+        const xml: string = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><score-partwise version=\"3.1\">" +
+            "<part-list><score-part id=\"P1\"><part-name>Piano</part-name></score-part></part-list>" +
+            "<part id=\"P1\"><measure number=\"1\"><attributes><divisions>1</divisions>" +
+            "<time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>" +
+            "<clef number=\"1\"><sign>G</sign><line>2</line></clef><clef number=\"2\"><sign>F</sign><line>4</line></clef></attributes>" +
+            note("A", 4, 1, "below") + "<backup><duration>4</duration></backup>" + note("E", 3, 2, "above") +
+            "</measure></part></score-partwise>";
+        const div: HTMLElement = TestUtils.getDivElement(document);
+        try {
+            const osmd: OpenSheetMusicDisplay = TestUtils.createOpenSheetMusicDisplay(div);
+            await osmd.load(xml);
+            osmd.render();
+            for (const [staffIndex, side] of [[0, "above"], [1, "below"]] as [number, string][]) {
+                const entry: SourceStaffEntry = osmd.Sheet.SourceMeasures[0].VerticalSourceStaffEntryContainers[0].StaffEntries[staffIndex];
+                const edges: () => number[] = (): number[] => {
+                    const graphicalEntry: GraphicalStaffEntry = osmd.GraphicSheet.GetGraphicalFromSourceStaffEntry(entry);
+                    const box: BoundingBox = graphicalEntry.FingeringEntries[0].PositionAndShape;
+                    const noteY: number = graphicalEntry.graphicalVoiceEntries[0].notes[0].PositionAndShape.AbsolutePosition.y;
+                    return [box.AbsolutePosition.y + box.BorderTop - noteY, box.AbsolutePosition.y + box.BorderBottom - noteY];
+                };
+                const native: number[] = edges();
+                osmd.setFingeringValues(entry, ["5"]);
+                const inPlace: number[] = edges();
+                if (side === "above") {
+                    expect(inPlace[1], "bottom of the fingering above").to.be.lessThan(-0.5);
+                } else {
+                    expect(inPlace[0], "top of the fingering below").to.be.greaterThan(0.5);
+                }
+                osmd.setFingeringValues(entry, undefined);
+                expect(edges(), "native fingering restored").to.deep.equal(native);
+                osmd.setFingeringValues(entry, ["5"]);
+                expect(edges(), "replaced again").to.deep.equal(inPlace);
+                osmd.render();
+                expect(edges()[0], "after a new render").to.be.closeTo(inPlace[0], 0.3);
+                osmd.setFingeringValues(entry, undefined);
+                expect(edges()[0], "native fingering restored after a new render").to.be.closeTo(native[0], 0.3);
+            }
+        } finally {
+            div.remove();
+        }
+    });
+
     it("load missing file by URL", async () => {
         // e.g. a typo in the path: the test server answers 404, like any web server
         const url: string = "base/test/data/does_not_exist.musicxml";

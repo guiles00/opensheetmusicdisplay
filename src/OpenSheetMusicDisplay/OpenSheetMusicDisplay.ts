@@ -102,10 +102,11 @@ export class OpenSheetMusicDisplay {
     /** Staff entries with an active override. An empty override intentionally hides native fingerings. */
     private readonly fingeringOverrides: WeakSet<SourceStaffEntry> = new WeakSet();
     /**
-     * Closest-to-note label position, retained while an override is empty. The staff skyline still
-     * contains the removed native label, so querying it again would incorrectly push a replacement outward.
+     * Closest-to-note label position on each side of the staff that had labels at the last render, retained while an
+     * override is empty. The staff skyline still contains the removed native label, so querying it again would incorrectly
+     * push a replacement on that side outward.
      */
-    private readonly fingeringAnchors: WeakMap<SourceStaffEntry, number> = new WeakMap();
+    private readonly fingeringAnchors: WeakMap<SourceStaffEntry, Map<PlacementEnum, number>> = new WeakMap();
     private readonly inPlaceFingeringLabels: WeakSet<GraphicalLabel> = new WeakSet();
 
     /**
@@ -3562,12 +3563,17 @@ export class OpenSheetMusicDisplay {
                                   instructions: TechnicalInstruction[]): void {
         const oldLabels: GraphicalLabel[] = graphicalStaffEntry.FingeringEntries ?? [];
         const sourceStaffEntry: SourceStaffEntry = graphicalStaffEntry.sourceStaffEntry;
-        const renderedAnchorY: number = oldLabels[0] && !this.inPlaceFingeringLabels.has(oldLabels[0]) ?
-            oldLabels[0].PositionAndShape.RelativePosition.y : undefined;
-        if (renderedAnchorY !== undefined) {
-            this.fingeringAnchors.set(sourceStaffEntry, renderedAnchorY);
+        const renderedLabels: GraphicalLabel[] = oldLabels.filter((label: GraphicalLabel) => !this.inPlaceFingeringLabels.has(label));
+        if (renderedLabels.length > 0) {
+            const renderedAnchors: Map<PlacementEnum, number> = new Map<PlacementEnum, number>();
+            for (const label of renderedLabels) {
+                const side: PlacementEnum = label.Label.textAlignment === TextAlignmentEnum.CenterBottom ? PlacementEnum.Above : PlacementEnum.Below;
+                if (!renderedAnchors.has(side)) {
+                    renderedAnchors.set(side, label.PositionAndShape.RelativePosition.y);
+                }
+            }
+            this.fingeringAnchors.set(sourceStaffEntry, renderedAnchors);
         }
-        const anchorY: number = renderedAnchorY ?? this.fingeringAnchors.get(sourceStaffEntry);
         for (const oldLabel of oldLabels) {
             if (oldLabel.SVGNode?.parentNode) {
                 oldLabel.SVGNode.parentNode.removeChild(oldLabel.SVGNode);
@@ -3585,25 +3591,24 @@ export class OpenSheetMusicDisplay {
 
         const measure: GraphicalMeasure = graphicalStaffEntry.parentMeasure;
         const systemGroup: SVGGElement = this.findSystemGroup(measure.ParentStaffLine?.ParentMusicSystem);
-        let placement: PlacementEnum = this.rules.FingeringPosition;
-        if (placement === PlacementEnum.NotYetDefined || placement === PlacementEnum.AboveOrBelow) {
-            placement = measure.isUpperStaffOfInstrument() ? PlacementEnum.Above : PlacementEnum.Below;
-        }
-        if (placement === PlacementEnum.Left || placement === PlacementEnum.Right) {
+        if (this.rules.FingeringPosition === PlacementEnum.Left || this.rules.FingeringPosition === PlacementEnum.Right) {
             return;
         }
 
         const staffLine: StaffLine = measure.ParentStaffLine;
         const staffEntryX: number = graphicalStaffEntry.PositionAndShape.RelativePosition.x +
             measure.PositionAndShape.RelativePosition.x;
-        const orderedInstructions: TechnicalInstruction[] = instructions.slice();
-        if (placement === PlacementEnum.Below) {
-            orderedInstructions.reverse();
-        }
+        const isAbove: (instruction: TechnicalInstruction) => boolean = (instruction: TechnicalInstruction): boolean =>
+            this.graphic.GetCalculator.getFingeringPlacement(measure, instruction) === PlacementEnum.Above;
+        const above: TechnicalInstruction[] = instructions.filter(isAbove);
+        const below: TechnicalInstruction[] = instructions.filter((instruction: TechnicalInstruction) => !isAbove(instruction)).reverse();
 
         let previousBoundary: number = undefined;
-        for (let index: number = 0; index < orderedInstructions.length; index++) {
-            const instruction: TechnicalInstruction = orderedInstructions[index];
+        for (const instruction of [...above, ...below]) {
+            const placement: PlacementEnum = above.includes(instruction) ? PlacementEnum.Above : PlacementEnum.Below;
+            const orderedInstructions: TechnicalInstruction[] = placement === PlacementEnum.Above ? above : below;
+            const index: number = orderedInstructions.indexOf(instruction);
+            const anchorY: number = this.fingeringAnchors.get(sourceStaffEntry)?.get(placement);
             const alignment: TextAlignmentEnum = placement === PlacementEnum.Above ?
                 TextAlignmentEnum.CenterBottom : TextAlignmentEnum.CenterTop;
             const label: Label = new Label(instruction.value, alignment);
